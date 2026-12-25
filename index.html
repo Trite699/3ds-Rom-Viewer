@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>3DS ROM Viewer</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{--bg-primary:#fff;--bg-secondary:#f5f5f5;--bg-success:#e6f9ee;--bg-danger:#fdecea;--bg-warn:#fff8e1;--text-primary:#111;--text-secondary:#666;--text-tertiary:#aaa;--text-success:#1a7a3f;--text-danger:#b71c1c;--text-warn:#7a5800;--border-t:rgba(0,0,0,.12);--border-s:rgba(0,0,0,.2);--border-p:rgba(0,0,0,.35);--r-md:8px;--r-lg:12px;--accent:#3a5bdc;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg-primary:#1e1e1e;--bg-secondary:#2a2a2a;--bg-success:#0d3320;--bg-danger:#3b1010;--bg-warn:#2a2000;--text-primary:#f0f0f0;--text-secondary:#aaa;--text-tertiary:#666;--text-success:#4caf82;--text-danger:#f08080;--text-warn:#e6c040;--border-t:rgba(255,255,255,.1);--border-s:rgba(255,255,255,.2);--border-p:rgba(255,255,255,.35);--accent:#7d9bff;}}
+:root[data-theme="dark"]{--bg-primary:#1e1e1e;--bg-secondary:#2a2a2a;--bg-success:#0d3320;--bg-danger:#3b1010;--bg-warn:#2a2000;--text-primary:#f0f0f0;--text-secondary:#aaa;--text-tertiary:#666;--text-success:#4caf82;--text-danger:#f08080;--text-warn:#e6c040;--border-t:rgba(255,255,255,.1);--border-s:rgba(255,255,255,.2);--border-p:rgba(255,255,255,.35);--accent:#7d9bff;}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:var(--text-primary);background:var(--bg-secondary);min-height:100vh;}
+.wrap{max-width:860px;margin:0 auto;padding:2rem 1rem 4rem;}
+h1{font-size:22px;font-weight:500;margin-bottom:4px;}
+.sub{font-size:13px;color:var(--text-secondary);margin-bottom:20px;}
+.card{background:var(--bg-primary);border:.5px solid var(--border-t);border-radius:var(--r-lg);padding:1rem 1.25rem;margin-bottom:12px;}
+.card-title{font-size:11px;font-weight:500;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+.card-title span{font-weight:400;color:var(--text-tertiary);text-transform:none;letter-spacing:0;}
+.drop{display:flex;flex-direction:column;align-items:center;gap:6px;border:1.5px dashed var(--border-s);border-radius:var(--r-md);padding:1.25rem 1rem;text-align:center;cursor:pointer;position:relative;}
+.drop:hover,.drop.dragover{border-color:var(--border-p);}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+.drop-label{font-size:13px;color:var(--text-secondary);}
+.drop-hint{font-size:11px;color:var(--text-tertiary);}
+.meta-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;}
+@media(max-width:560px){.meta-grid{grid-template-columns:repeat(2,1fr);}}
+.metric{background:var(--bg-secondary);border-radius:var(--r-md);padding:8px 10px;min-width:0;}
+.metric-label{font-size:11px;color:var(--text-secondary);margin-bottom:2px;}
+.metric-val{font-size:13px;font-weight:500;font-family:monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.status{font-size:13px;padding:7px 11px;border-radius:var(--r-md);margin-top:10px;background:var(--bg-secondary);color:var(--text-secondary);}
+.status.ok{background:var(--bg-success);color:var(--text-success);}
+.status.err{background:var(--bg-danger);color:var(--text-danger);}
+.status.warn{background:var(--bg-warn);color:var(--text-warn);}
+.btn{font-family:inherit;font-size:11px;font-weight:500;padding:4px 9px;border-radius:6px;border:.5px solid var(--border-s);background:transparent;color:var(--text-primary);cursor:pointer;}
+.btn:hover{background:var(--bg-secondary);}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;}
+.toolbar input{font-family:inherit;font-size:12px;padding:6px 10px;border-radius:var(--r-md);border:.5px solid var(--border-s);background:var(--bg-secondary);color:var(--text-primary);flex:1;min-width:160px;}
+.stats{font-size:11px;color:var(--text-tertiary);margin-bottom:8px;}
+.tree-panel{border:.5px solid var(--border-t);border-radius:var(--r-md);background:var(--bg-secondary);max-height:460px;overflow:auto;padding:6px;}
+.row{display:flex;align-items:center;gap:6px;padding:5px 6px;border-radius:6px;cursor:pointer;}
+.row:hover,.row.sel{background:var(--bg-primary);}
+.row.sel{outline:1px solid var(--border-p);}
+.row.folder{font-weight:500;}
+.caret{font-size:10px;color:var(--text-tertiary);width:10px;flex-shrink:0;display:inline-block;transition:transform .15s;}
+.caret.open{transform:rotate(90deg);}
+.name{font-size:12.5px;font-family:monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;}
+.meta{font-size:10.5px;color:var(--text-tertiary);font-family:monospace;flex-shrink:0;}
+.badge{font-size:9.5px;padding:1px 5px;border-radius:4px;background:var(--bg-warn);color:var(--text-warn);flex-shrink:0;}
+.kids{padding-left:18px;border-left:1px solid var(--border-t);margin-left:9px;}
+.empty{font-size:13px;color:var(--text-tertiary);text-align:center;padding:2rem 0;}
+pre{white-space:pre;font-family:monospace;font-size:11px;max-height:300px;overflow:auto;margin-top:8px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>3DS ROM Viewer</h1>
+  <p class="sub">Browse every section of a Nintendo 3DS <code>.3ds</code> / <code>.cci</code> ROM (or a bare <code>.cxi</code> / <code>.cfa</code>): NCSD partitions, NCCH header, ExHeader, ExeFS and the full RomFS tree. Files are read lazily from disk, so multi-GB ROMs are fine. Nothing is uploaded.</p>
+
+  <div class="card">
+    <div class="card-title">Load ROM<span id="badge"></span></div>
+    <label class="drop" id="drop">
+      <span class="drop-label" id="drop-text">Click or drop a .3ds / .cci / .cxi / .cfa file</span>
+      <span class="drop-hint">Decrypted dumps only. Encrypted content is listed as raw blobs, since it can't be parsed without console keys.</span>
+      <input type="file" id="file-input">
+    </label>
+    <div class="meta-grid" id="meta" style="display:none"></div>
+    <div class="status" id="status" style="display:none"></div>
+  </div>
+
+  <div class="card" id="contents" style="display:none">
+    <div class="card-title">Contents<span id="count"></span></div>
+    <div class="toolbar">
+      <input type="text" id="filter" placeholder="Filter files by path…" oninput="render()">
+      <button class="btn" onclick="expandAll(true)">Expand all</button>
+      <button class="btn" onclick="expandAll(false)">Collapse all</button>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="tree-panel" id="tree"></div>
+  </div>
+
+  <div class="card" id="detail" style="display:none">
+    <div class="card-title">Details<span id="detail-size"></span></div>
+    <div class="meta-grid" id="detail-meta"></div>
+    <div style="margin-top:10px"><button class="btn" id="dl-btn">Download</button></div>
+    <pre id="hexview"></pre>
+  </div>
+</div>
+
+<script>
+let file=null,root=null,nid=0,open=new Set(),byId=new Map(),selId=null,fileCount=0;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const fmt=b=>b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':b<1073741824?(b/1048576).toFixed(2)+' MB':(b/1073741824).toFixed(2)+' GB';
+const h8=n=>'0x'+n.toString(16).toUpperCase();
+const rd=async(o,l)=>new Uint8Array(await file.slice(o,o+l).arrayBuffer());
+const dvOf=u=>new DataView(u.buffer,u.byteOffset,u.byteLength);
+const u32=(d,o)=>d.getUint32(o,true);
+const u64=(d,o)=>Number(d.getBigUint64(o,true));
+const str=(u,o,l)=>{let s='';for(let i=o;i<o+l&&u[i];i++)s+=String.fromCharCode(u[i]);return s;};
+const align=(v,a)=>Math.ceil(v/a)*a;
+const NONE=0xFFFFFFFF;
+
+function mk(name,type,extra){const n={id:++nid,name,type,children:[],...extra};byId.set(n.id,n);return n;}
+function addFile(p,name,off,size,extra){fileCount++;const n=mk(name,'file',{off,size,...extra});p.children.push(n);return n;}
+function setStatus(msg,cls){const s=$('status');s.className='status '+(cls||'');s.style.display='';s.textContent=msg;}
+function setMeta(id,rows){const g=$(id);g.innerHTML=rows.map(([l,v])=>`<div class="metric"><div class="metric-label">${esc(l)}</div><div class="metric-val" title="${esc(v)}">${esc(v)}</div></div>`).join('');g.style.display='grid';}
+
+async function parseRomfs(node,base,size){
+  const h=await rd(base,0x60),d=dvOf(h);
+  if(str(h,0,4)!=='IVFC'){node.note='no IVFC header — likely encrypted';addFile(node,'RomFS (raw, encrypted?)',base,size);return false;}
+  const mh=u32(d,8),bs=u32(d,0x4C);
+  const l3=base+align(0x60+mh,2**bs);
+  const t=await rd(l3,0x28),td=dvOf(t);
+  const dirOff=u32(td,0x0C),dirSize=u32(td,0x10),fileOff=u32(td,0x1C),fileSize=u32(td,0x20),dataOff=u32(td,0x24);
+  if(!dirSize||dirSize>base+size||fileSize>size){node.note='invalid RomFS level 3';addFile(node,'RomFS (raw)',base,size);return false;}
+  const dm=await rd(l3+dirOff,dirSize),fm=await rd(l3+fileOff,fileSize);
+  const dd=dvOf(dm),fd=dvOf(fm);
+  const nm=(buf,o,l)=>new TextDecoder('utf-16le').decode(buf.subarray(o,o+l));
+  let guard=0;
+  const walk=(dOff,parent)=>{
+    let c=u32(dd,dOff+8);
+    while(c!==NONE&&guard++<2e6){
+      const n=mk(nm(dm,c+0x18,u32(dd,c+0x14)),'folder');
+      parent.children.push(n);walk(c,n);c=u32(dd,c+4);
+    }
+    let f=u32(dd,dOff+12);
+    while(f!==NONE&&guard++<2e6){
+      addFile(parent,nm(fm,f+0x20,u32(fd,f+0x1C)),l3+dataOff+u64(fd,f+8),u64(fd,f+16));
+      f=u32(fd,f+4);
+    }
+    parent.children.sort((a,b)=>(a.type!==b.type)?(a.type==='folder'?-1:1):a.name.localeCompare(b.name));
+  };
+  walk(0,node);
+  return true;
+}
+
+async function parseNcch(parent,base,size){
+  const h=await rd(base,0x200),d=dvOf(h);
+  if(str(h,0x100,4)!=='NCCH'){parent.note='not a valid NCCH';addFile(parent,'Raw partition',base,size);return;}
+  const U=0x200,fl=h.slice(0x188,0x190),noCrypto=!!(fl[7]&4);
+  const ptype=(fl[5]&1?'Application':'')+(fl[5]&2?' Child':'')+(fl[5]&4?' Executable':'');
+  const pid=d.getBigUint64(0x118,true).toString(16).toUpperCase().padStart(16,'0');
+  parent.info=[['Product code',str(h,0x150,16)||'—'],['Program ID',pid],['Maker code',str(h,0x110,2)],['Encryption',noCrypto?'None (decrypted)':'Encrypted'],['Content type',ptype.trim()||'—'],['Size',fmt(size)]];
+  parent.warn=!noCrypto;
+  addFile(parent,'NCCH Header',base,0x200);
+  const exSize=u32(d,0x180);
+  if(exSize){
+    const ex=addFile(parent,'ExHeader',base+0x200,0x800);
+    if(noCrypto){const e=await rd(base+0x200,0x10);ex.hint='App title: '+(str(e,0,8)||'—');parent.info.push(['Title (ExHeader)',str(e,0,8)||'—']);}
+  }
+  const pOff=u32(d,0x190),pSz=u32(d,0x194),lOff=u32(d,0x198),lSz=u32(d,0x19C),eOff=u32(d,0x1A0),eSz=u32(d,0x1A4),rOff=u32(d,0x1B0),rSz=u32(d,0x1B4);
+  if(pSz)addFile(parent,'Plain Region',base+pOff*U,pSz*U);
+  if(lSz)addFile(parent,'Logo',base+lOff*U,lSz*U);
+  if(eSz){
+    const ef=mk('ExeFS','folder',{info:[['Offset',h8(base+eOff*U)],['Size',fmt(eSz*U)]]});
+    parent.children.push(ef);
+    const eb=base+eOff*U,eh=await rd(eb,0x200),ed=dvOf(eh);
+    let ok=false;
+    if(noCrypto){
+      for(let k=0;k<10;k++){
+        const nme=str(eh,k*16,8),o=u32(ed,k*16+8),s=u32(ed,k*16+12);
+        if(!s||!nme)continue;
+        if(o+s>eSz*U)continue;
+        ok=true;addFile(ef,nme,eb+0x200+o,s);
+      }
+      addFile(ef,'(ExeFS header)',eb,0x200);
+    }
+    if(!ok){ef.note='encrypted or empty';addFile(ef,'ExeFS (raw)',eb,eSz*U);}
+  }
+  if(rSz){
+    const rf=mk('RomFS','folder',{info:[['Offset',h8(base+rOff*U)],['Size',fmt(rSz*U)]]});
+    parent.children.push(rf);
+    if(noCrypto)await parseRomfs(rf,base+rOff*U,rSz*U);
+    else{rf.note='encrypted';addFile(rf,'RomFS (raw, encrypted)',base+rOff*U,rSz*U);}
+  }
+}
+
+async function loadFile(f){
+  file=f;nid=0;fileCount=0;byId.clear();open=new Set();selId=null;
+  $('drop-text').textContent=f.name;$('detail').style.display='none';
+  try{
+    if(f.size<0x200)throw new Error('File too small to be a 3DS image.');
+    const h=await rd(0,0x200),d=dvOf(h);
+    root=mk(f.name,'folder');open.add(root.id);
+    if(str(h,0x100,4)==='NCSD'){
+      const mu=0x200<<h[0x18E];
+      const mid=d.getBigUint64(0x108,true).toString(16).toUpperCase().padStart(16,'0');
+      const types=['Executable Content (CXI)','E-Manual (CFA)','Download Play Child (CFA)',,,,'New3DS Update Data','Update Data'];
+      let n=0;
+      for(let i=0;i<8;i++){
+        const off=u32(d,0x120+i*8)*mu,sz=u32(d,0x124+i*8)*mu;
+        if(!sz)continue;n++;
+        const p=mk(`Partition ${i} — ${types[i]||'Unknown'}`,'folder');
+        root.children.push(p);open.add(p.id);
+        await parseNcch(p,off,sz);
+      }
+      addFile(root,'NCSD Header + Card Info',0,0x4000>f.size?f.size:0x4000);
+      setMeta('meta',[['Format','NCSD (CCI)'],['Media ID',mid],['Image size',fmt(u32(d,0x104)*mu)],['Media unit',mu+' B'],['Partitions',String(n)],['File size',fmt(f.size)]]);
+      $('badge').textContent='NCSD / CCI';
+      const enc=root.children.some(c=>c.warn);
+      setStatus(`Loaded ${f.name} · ${n} partition(s) · ${fileCount} files`+(enc?' · some content is encrypted and shown raw':''),enc?'warn':'ok');
+    }else if(str(h,0x100,4)==='NCCH'){
+      await parseNcch(root,0,f.size);
+      setMeta('meta',[['Format','NCCH (CXI/CFA)'],...(root.info||[])]);
+      $('badge').textContent='NCCH';
+      setStatus(`Loaded ${f.name} · ${fileCount} files`+(root.warn?' · encrypted, shown raw':''),root.warn?'warn':'ok');
+    }else throw new Error('Not an NCSD or NCCH image (no magic at 0x100). CIA/encrypted-container files are not supported.');
+    $('contents').style.display='';
+    render();
+  }catch(err){setStatus('Error: '+err.message,'err');$('contents').style.display='none';}
+}
+
+function allFiles(n,path,out){
+  for(const c of n.children){const p=path?path+'/'+c.name:c.name;if(c.type==='file')out.push([c,p]);else allFiles(c,p,out);}
+  return out;
+}
+function rowFile(c,label){
+  return `<div class="row ${c.id===selId?'sel':''}" onclick="selectNode(${c.id})"><span class="caret"></span><span class="name" title="${esc(label)}">${esc(label)}</span>${c.hint?`<span class="meta">${esc(c.hint)}</span>`:''}<span class="meta">${fmt(c.size)}</span></div>`;
+}
+function renderNode(n){
+  let h='';
+  for(const c of n.children){
+    if(c.type==='folder'){
+      const o=open.has(c.id);
+      h+=`<div><div class="row folder ${c.id===selId?'sel':''}" onclick="toggle(${c.id})"><span class="caret ${o?'open':''}">&#9658;</span><span class="name">📁 ${esc(c.name)}</span>${c.note?`<span class="badge">${esc(c.note)}</span>`:''}<span class="meta">${c.children.length}</span></div>${o?`<div class="kids">${renderNode(c)}</div>`:''}</div>`;
+    }else h+=rowFile(c,'📄 '+c.name);
+  }
+  return h;
+}
+function render(){
+  if(!root)return;
+  const q=$('filter').value.trim().toLowerCase();
+  let h;
+  if(q){
+    const hits=allFiles(root,'',[]).filter(([c,p])=>p.toLowerCase().includes(q));
+    h=hits.slice(0,500).map(([c,p])=>rowFile(c,p)).join('')||'<div class="empty">No files match.</div>';
+    $('stats').textContent=`${hits.length} match(es)`+(hits.length>500?' (showing first 500)':'');
+  }else{
+    h=renderNode(root);
+    $('stats').textContent=`${fileCount} files`;
+  }
+  $('tree').innerHTML=h;
+  $('count').textContent=fileCount+' file'+(fileCount===1?'':'s');
+}
+function toggle(id){
+  if(open.has(id))open.delete(id);else open.add(id);
+  selId=id;showDetail(byId.get(id));render();
+}
+function expandAll(v){
+  open=new Set();
+  if(v)byId.forEach(n=>{if(n.type==='folder')open.add(n.id);});
+  else open.add(root.id);
+  render();
+}
+function hexDump(u){
+  let o='';
+  for(let r=0;r<u.length;r+=16){
+    const c=u.subarray(r,r+16);
+    o+=r.toString(16).padStart(6,'0')+'  '+[...c].map(b=>b.toString(16).padStart(2,'0')).join(' ').padEnd(47)+'  '+[...c].map(b=>b>=32&&b<127?String.fromCharCode(b):'.').join('')+'\n';
+  }
+  return o;
+}
+function selectNode(id){selId=id;showDetail(byId.get(id));render();}
+async function showDetail(n){
+  $('detail').style.display='';
+  $('detail-size').textContent=n.type==='file'?fmt(n.size):'';
+  const rows=[['Name',n.name],['Type',n.type==='file'?'File':'Folder']];
+  if(n.type==='file'){rows.push(['File offset',h8(n.off)],['Size',h8(n.size)+' ('+fmt(n.size)+')']);}
+  if(n.info)rows.push(...n.info);
+  setMeta('detail-meta',rows);
+  const btn=$('dl-btn'),hv=$('hexview');
+  if(n.type==='file'){
+    btn.style.display='';btn.onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(file.slice(n.off,n.off+n.size));a.download=n.name.replace(/[\\/:*?"<>|()\s]+/g,'_');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);};
+    const u=await rd(n.off,Math.min(n.size,512));
+    hv.textContent=hexDump(u)+(n.size>512?`… (${fmt(n.size)} total, first 512 B shown)`:'');
+  }else{btn.style.display='none';hv.textContent='';}
+}
+
+const dz=$('drop');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('dragover');});
+dz.addEventListener('dragleave',()=>dz.classList.remove('dragover'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('dragover');if(e.dataTransfer.files[0])loadFile(e.dataTransfer.files[0]);});
+$('file-input').addEventListener('change',e=>{if(e.target.files[0])loadFile(e.target.files[0]);e.target.value='';});
+</script>
+</body>
+</html>
